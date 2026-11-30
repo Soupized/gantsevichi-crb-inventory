@@ -16,6 +16,9 @@ $outLog = Join-Path $env:TEMP 'inventory-smoke-out.log'
 $errLog = Join-Path $env:TEMP 'inventory-smoke-err.log'
 $failures = 0
 $process = $null
+$oldNoBrowser = $env:INVENTORY_NO_BROWSER
+$oldPassword = $env:INVENTORY_PASSWORD
+$password = 'SmokeTestPass123!'
 
 function Report([string]$name, [bool]$ok, [string]$detail = '') {
   if ($ok) {
@@ -35,6 +38,8 @@ try {
   Report 'build' $true
 
   $env:ASPNETCORE_ENVIRONMENT = 'Production'
+  $env:INVENTORY_PASSWORD = $password
+  $env:INVENTORY_NO_BROWSER = '1'
   $process = Start-Process -FilePath $dotnet -ArgumentList @($dll, '--urls', $base) -WorkingDirectory $serverDir -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
 
   $ready = $false
@@ -63,13 +68,6 @@ try {
 
   $before = ResponseText ($client.GetAsync('/api/auth/status').GetAwaiter().GetResult()) | ConvertFrom-Json
   Report 'anonymous-status' ($before.authenticated -eq $false)
-
-  $password = $env:INVENTORY_PASSWORD
-  if ([string]::IsNullOrWhiteSpace($password)) {
-    $passwordFile = Join-Path $serverDir 'auth-password.txt'
-    if (-not (Test-Path -LiteralPath $passwordFile)) { throw 'Password is not configured and auth-password.txt is missing.' }
-    $password = (Get-Content -LiteralPath $passwordFile -Raw).Trim()
-  }
 
   $loginJson = @{ password = $password } | ConvertTo-Json -Compress
   $loginBody = New-Object System.Net.Http.StringContent($loginJson, [Text.Encoding]::UTF8, 'application/json')
@@ -110,6 +108,9 @@ finally {
   if ($process -and -not $process.HasExited) {
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
   }
+
+  if ($null -eq $oldPassword) { Remove-Item Env:INVENTORY_PASSWORD -ErrorAction SilentlyContinue } else { $env:INVENTORY_PASSWORD = $oldPassword }
+  if ($null -eq $oldNoBrowser) { Remove-Item Env:INVENTORY_NO_BROWSER -ErrorAction SilentlyContinue } else { $env:INVENTORY_NO_BROWSER = $oldNoBrowser }
 
   if ($failures -gt 0) {
     '--- SERVER STDOUT ---'

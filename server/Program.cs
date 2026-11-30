@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Serialization;
 using LibraryInventory.Api.Auth;
 using LibraryInventory.Api.Data;
@@ -6,6 +7,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var configuredUrls = builder.Configuration["urls"]
+    ?? Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
+builder.WebHost.UseUrls(string.IsNullOrWhiteSpace(configuredUrls)
+    ? "http://0.0.0.0:5169"
+    : configuredUrls);
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? "Data Source=library.db;Foreign Keys=True";
@@ -108,7 +115,30 @@ if (File.Exists(indexPath))
     }).AllowAnonymous();
 }
 
+if (Environment.GetEnvironmentVariable("INVENTORY_NO_BROWSER") != "1")
+{
+    _ = OpenBrowserWhenReadyAsync(app);
+}
+
 app.Run();
+
+static async Task OpenBrowserWhenReadyAsync(WebApplication app)
+{
+    await Task.Delay(TimeSpan.FromSeconds(1));
+
+    var url = app.Urls.FirstOrDefault() ?? "http://localhost:5169";
+    url = url.Replace("0.0.0.0", "localhost", StringComparison.OrdinalIgnoreCase)
+        .Replace("*:", "localhost:", StringComparison.OrdinalIgnoreCase)
+        .Replace("+", "localhost", StringComparison.OrdinalIgnoreCase);
+
+    try
+    {
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+    catch
+    {
+    }
+}
 
 static async Task ApplyDatabaseMigrationsAsync(IServiceProvider services)
 {

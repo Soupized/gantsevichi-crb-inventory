@@ -28,6 +28,7 @@ $failures = 0
 $process = $null
 $oldConnection = $env:ConnectionStrings__Default
 $oldPassword = $env:INVENTORY_PASSWORD
+$oldNoBrowser = $env:INVENTORY_NO_BROWSER
 $client = $null
 
 function Report([string]$name, [bool]$ok, [string]$detail = '') {
@@ -46,6 +47,7 @@ function ResponseText($response) {
 function RestoreEnvironment {
   if ($null -eq $oldConnection) { Remove-Item Env:ConnectionStrings__Default -ErrorAction SilentlyContinue } else { $env:ConnectionStrings__Default = $oldConnection }
   if ($null -eq $oldPassword) { Remove-Item Env:INVENTORY_PASSWORD -ErrorAction SilentlyContinue } else { $env:INVENTORY_PASSWORD = $oldPassword }
+  if ($null -eq $oldNoBrowser) { Remove-Item Env:INVENTORY_NO_BROWSER -ErrorAction SilentlyContinue } else { $env:INVENTORY_NO_BROWSER = $oldNoBrowser }
 }
 
 try {
@@ -55,6 +57,7 @@ try {
 
   $env:ConnectionStrings__Default = "Data Source=$dbPath;Foreign Keys=True"
   $env:INVENTORY_PASSWORD = $password
+  $env:INVENTORY_NO_BROWSER = '1'
   $env:ASPNETCORE_ENVIRONMENT = 'Production'
   $process = Start-Process -FilePath $dotnet -ArgumentList @($dll, '--urls', $base) -WorkingDirectory $serverDir -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
 

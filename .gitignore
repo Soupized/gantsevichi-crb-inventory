@@ -11,6 +11,7 @@ start.log
 client/node_modules/
 
 server/wwwroot/
+release/
 
 .vs/
 .idea/
